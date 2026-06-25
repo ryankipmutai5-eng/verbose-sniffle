@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Initial data model adapted from the SmartMoveKE spec.
+model User {
+  id        String   @id @default(cuid())
+  phone     String   @unique
+  role      UserRole
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  provider  Provider?
+}
+
+enum UserRole {
+  CUSTOMER
+  PROVIDER
+  ADMIN
+}
+
+model Provider {
+  id           String        @id @default(cuid())
+  user         User          @relation(fields: [userId], references: [id])
+  userId       String
+  businessName String
+  kraPin       String?
+  counties     String[]
+  status       ProviderStatus @default(APPLIED)
+  trustScore   Float? 
+  docs         ProviderDoc[]
+  vehicles     ProviderVehicle[]
+  crew         CrewMember[]
+  createdAt    DateTime       @default(now())
+}
+
+enum ProviderStatus {
+  APPLIED
+  VERIFIED
+  SUSPENDED
+}
+
+model ProviderDoc {
+  id         String   @id @default(cuid())
+  provider   Provider @relation(fields: [providerId], references: [id])
+  providerId String
+  docType    String
+  path       String
+  verified   Boolean  @default(false)
+  expiresAt  DateTime?
+}
+
+model ProviderVehicle {
+  id              String   @id @default(cuid())
+  provider        Provider @relation(fields: [providerId], references: [id])
+  providerId      String
+  regNo           String
+  model           String?
+  logbookPath     String?
+  insuranceExpiry DateTime?
+}
+
+model CrewMember {
+  id         String   @id @default(cuid())
+  provider   Provider @relation(fields: [providerId], references: [id])
+  providerId String
+  name       String
+  idNo       String
+  photoPath  String?
+  verified   Boolean @default(false)
+}
+
+model Job {
+  id                 String   @id @default(cuid())
+  customerId         String
+  pickupLat          Float
+  pickupLng          Float
+  dropoffLat         Float
+  dropoffLng         Float
+  dateWindowStart    DateTime?
+  dateWindowEnd      DateTime?
+  propertyType       String
+  specialItems       Json?
+  estimatedValue     Int?
+  estimatedTruckSize String?
+  status             JobStatus @default(OPEN)
+  bids               Bid[]
+  createdAt          DateTime @default(now())
+}
+
+enum JobStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  AWAITING_PIN
+  COMPLETED
+  CANCELLED
+}
+
+model Bid {
+  id         String   @id @default(cuid())
+  job        Job      @relation(fields: [jobId], references: [id])
+  jobId      String
+  provider   Provider @relation(fields: [providerId], references: [id])
+  providerId String
+  price      Int
+  etaMinutes Int?
+  message    String?
+  expiresAt  DateTime?
+  accepted   Boolean  @default(false)
+}
+
+model EscrowTransaction {
+  id                String   @id @default(cuid())
+  job               Job      @relation(fields: [jobId], references: [id])
+  jobId             String
+  amount            Int
+  mpesaTransaction  String?
+  status            EscrowStatus @default(PENDING)
+  holdUntil         DateTime?
+  createdAt         DateTime @default(now())
+}
+
+enum EscrowStatus {
+  PENDING
+  LOCKED
+  RELEASED
+  REFUNDED
+  HELD
+}
+
+model JobCheckin {
+  id            String   @id @default(cuid())
+  job           Job      @relation(fields: [jobId], references: [id])
+  jobId         String
+  crewMemberId  String?
+  selfiePath    String?
+  selfieMatch   Boolean?
+  timestamp     DateTime @default(now())
+}
+
+model JobPin {
+  id        String   @id @default(cuid())
+  job       Job      @relation(fields: [jobId], references: [id])
+  jobId     String
+  pinHash   String
+  generatedAt DateTime @default(now())
+  used      Boolean  @default(false)
+  usedAt    DateTime?
+}
+
+model Review {
+  id           String   @id @default(cuid())
+  job          Job      @relation(fields: [jobId], references: [id])
+  jobId        String
+  provider     Provider @relation(fields: [providerId], references: [id])
+  providerId   String
+  customerId   String
+  professionalism Int
+  timeliness     Int
+  careOfItems    Int
+  communication  Int
+  valueForMoney  Int
+  text           String?
+  createdAt      DateTime @default(now())
+}
+
+model Dispute {
+  id        String   @id @default(cuid())
+  job       Job      @relation(fields: [jobId], references: [id])
+  jobId     String
+  raisedBy  String
+  status    String
+  evidence  Json?
+  resolvedAt DateTime?
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  details   Json?
+  createdAt DateTime @default(now())
+}
